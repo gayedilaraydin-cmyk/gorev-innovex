@@ -5,10 +5,10 @@ import { AppHeader } from '@/components/AppHeader';
 import { AddTaskForm } from '@/components/AddTaskForm';
 import { BoardStatsSummary } from '@/components/BoardStatsSummary';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
-import { TaskBoard, type TaskEditInput } from '@/components/TaskBoard';
+import { TaskBoard, type TaskEditInput, type TaskReorderUpdate } from '@/components/TaskBoard';
 import { ViewerPresenceBadge } from '@/components/ViewerPresenceBadge';
 import { summarizeTasks } from '@/lib/stats';
-import type { ApiComment, ApiTask, ApiTaskDepartment, ApiTaskPriority, ApiTaskStatus } from '@/lib/tasks';
+import type { ApiComment, ApiTask, ApiTaskDepartment, ApiTaskPriority } from '@/lib/tasks';
 
 interface BoardManagerProps {
   boardId: string;
@@ -46,17 +46,23 @@ export function BoardManager({ boardId, boardName, slug, initialTasks }: BoardMa
     setTasks((prev) => [task, ...prev]);
   }
 
-  async function handleStatusChange(taskId: string, status: ApiTaskStatus) {
+  async function handleReorder(updates: TaskReorderUpdate[]) {
     const previous = tasks;
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
-    const res = await fetch(`/api/boards/${boardId}/tasks/${taskId}`, {
-      method: 'PATCH',
+    const updateById = new Map(updates.map((u) => [u.taskId, u]));
+    setTasks((prev) =>
+      prev.map((t) => {
+        const update = updateById.get(t.id);
+        return update ? { ...t, status: update.status, order: update.order } : t;
+      }),
+    );
+    const res = await fetch(`/api/boards/${boardId}/tasks/reorder`, {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ updates }),
     });
     if (!res.ok) {
       setTasks(previous);
-      setError('Durum güncellenemedi.');
+      setError('Sıralama güncellenemedi.');
     }
   }
 
@@ -143,7 +149,7 @@ export function BoardManager({ boardId, boardName, slug, initialTasks }: BoardMa
         <TaskBoard
           tasks={tasks}
           editable
-          onStatusChange={handleStatusChange}
+          onReorder={handleReorder}
           onDelete={handleDelete}
           onEdit={handleEdit}
           onAddComment={handleAddComment}

@@ -14,7 +14,7 @@ export default async function PublicBoardPage({ params }: { params: Promise<{ sl
     where: { slug },
     include: {
       tasks: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
         include: { comments: { orderBy: { createdAt: 'asc' } } },
       },
     },

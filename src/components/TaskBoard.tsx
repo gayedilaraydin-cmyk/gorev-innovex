@@ -6,7 +6,6 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
@@ -14,6 +13,13 @@ import {
   type DragStartEvent,
   type DraggableAttributes,
 } from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Calendar, Flag, GripVertical, MessageCircle, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -27,6 +33,8 @@ import {
   formatDate,
   isUrgentPriority,
 } from '@/lib/ui-labels';
+
+const STATUS_SET = new Set<string>(STATUS_ORDER);
 
 const STATUS_DOT: Record<ApiTaskStatus, string> = {
   todo: 'bg-ink-400',
@@ -56,10 +64,16 @@ export interface TaskEditInput {
   departments: ApiTaskDepartment[];
 }
 
+export interface TaskReorderUpdate {
+  taskId: string;
+  status: ApiTaskStatus;
+  order: number;
+}
+
 interface TaskBoardProps {
   tasks: ApiTask[];
   editable: boolean;
-  onStatusChange?: (taskId: string, status: ApiTaskStatus) => void;
+  onReorder?: (updates: TaskReorderUpdate[]) => void;
   onDelete?: (taskId: string) => void;
   onEdit?: (taskId: string, input: TaskEditInput) => void;
   onAddComment?: (taskId: string, body: string) => Promise<void>;
@@ -164,23 +178,28 @@ function TaskCardBody({
   );
 }
 
-function DraggableTaskCard(props: {
+function SortableTaskCard(props: {
   task: ApiTask;
   editable: boolean;
   onOpen?: () => void;
   onDelete?: (taskId: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.task.id,
     disabled: !props.editable,
   });
 
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
   return (
-    <div ref={setNodeRef} className={isDragging ? 'opacity-30' : undefined}>
+    <div ref={setNodeRef} style={style} className={isDragging ? 'opacity-30' : undefined}>
       <TaskCardBody
         {...props}
         dragAttributes={props.editable ? attributes : undefined}
-        dragListeners={props.editable ? listeners : undefined}
+        dragListeners={props.editable ? (listeners as Record<string, unknown>) : undefined}
       />
     </div>
   );
@@ -189,10 +208,12 @@ function DraggableTaskCard(props: {
 function DroppableColumn({
   status,
   count,
+  itemIds,
   children,
 }: {
   status: ApiTaskStatus;
   count: number;
+  itemIds: string[];
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -215,19 +236,21 @@ function DroppableColumn({
         {count === 0 ? (
           <p className="py-8 text-center text-xs text-ink-400">Bu sütunda görev yok</p>
         ) : (
-          children
+          <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
+            {children}
+          </SortableContext>
         )}
       </div>
     </div>
   );
 }
 
-export function TaskBoard({ tasks, editable, onStatusChange, onDelete, onEdit, onAddComment }: TaskBoardProps) {
+export function TaskBoard({ tasks, editable, onReorder, onDelete, onEdit, onAddComment }: TaskBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const columns: Record<ApiTaskStatus, ApiTask[]> = {
@@ -240,6 +263,7 @@ export function TaskBoard({ tasks, editable, onStatusChange, onDelete, onEdit, o
     meeting_notes: [],
   };
   for (const task of tasks) columns[task.status].push(task);
+  for (const status of STATUS_ORDER) columns[status].sort((a, b) => a.order - b.order);
 
   const activeTask = activeId ? tasks.find((t) => t.id === activeId) : undefined;
   const openTask = openTaskId ? tasks.find((t) => t.id === openTaskId) : undefined;
@@ -251,20 +275,52 @@ export function TaskBoard({ tasks, editable, onStatusChange, onDelete, onEdit, o
   function handleDragEnd(event: DragEndEvent) {
     setActiveId(null);
     const { active, over } = event;
-    if (!over) return;
-    const newStatus = over.id as ApiTaskStatus;
-    const task = tasks.find((t) => t.id === active.id);
-    if (task && task.status !== newStatus && onStatusChange) {
-      onStatusChange(String(active.id), newStatus);
+    if (!over || active.id === over.id || !onReorder) return;
+
+    const activeTaskItem = tasks.find((t) => t.id === active.id);
+    if (!activeTaskItem) return;
+
+    const overId = String(over.id);
+    const overIsColumn = STATUS_SET.has(overId);
+    const destStatus = (overIsColumn ? overId : tasks.find((t) => t.id === overId)?.status) as
+      | ApiTaskStatus
+      | undefined;
+    if (!destStatus) return;
+
+    const sourceStatus = activeTaskItem.status;
+    const sameColumn = sourceStatus === destStatus;
+
+    const destItems = columns[destStatus].filter((t) => t.id !== active.id);
+    const insertIndex = overIsColumn ? destItems.length : destItems.findIndex((t) => t.id === overId);
+    destItems.splice(insertIndex === -1 ? destItems.length : insertIndex, 0, activeTaskItem);
+
+    const updates: TaskReorderUpdate[] = destItems.map((t, index) => ({
+      taskId: t.id,
+      status: destStatus,
+      order: index,
+    }));
+
+    if (!sameColumn) {
+      const sourceItems = columns[sourceStatus].filter((t) => t.id !== active.id);
+      sourceItems.forEach((t, index) => {
+        updates.push({ taskId: t.id, status: sourceStatus, order: index });
+      });
     }
+
+    onReorder(updates);
   }
 
   const board = (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {STATUS_ORDER.map((status) => (
-        <DroppableColumn key={status} status={status} count={columns[status].length}>
+        <DroppableColumn
+          key={status}
+          status={status}
+          count={columns[status].length}
+          itemIds={columns[status].map((t) => t.id)}
+        >
           {columns[status].map((task) => (
-            <DraggableTaskCard
+            <SortableTaskCard
               key={task.id}
               task={task}
               editable={editable}

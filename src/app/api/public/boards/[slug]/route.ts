@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     where: { slug },
     include: {
       tasks: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
         include: { comments: { orderBy: { createdAt: 'asc' } } },
       },
     },

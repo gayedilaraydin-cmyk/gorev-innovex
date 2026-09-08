@@ -12,7 +12,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
     where: { id: boardId },
     include: {
       tasks: {
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
         include: { comments: { orderBy: { createdAt: 'asc' } } },
       },
     },

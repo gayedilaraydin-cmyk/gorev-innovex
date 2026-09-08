@@ -74,6 +74,9 @@ model Task {
   priority    TaskPriority?
   departments TaskDepartment[]
   dueDate     DateTime?
+  // Aynı statü sütunu içindeki manuel sıralama — sahip kartları
+  // sürükleyerek istediği sıraya koyabilir (bkz. reorder route'u).
+  order       Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
@@ -82,7 +85,7 @@ model Task {
 
   comments Comment[]
 
-  @@index([boardId, status])
+  @@index([boardId, status, order])
   @@map("tasks")
 }
 

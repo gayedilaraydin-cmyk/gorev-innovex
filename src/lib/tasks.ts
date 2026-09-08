@@ -38,6 +38,7 @@ export interface ApiTask {
   priority: ApiTaskPriority | null;
   departments: ApiTaskDepartment[];
   dueDate: string | null;
+  order: number;
   createdAt: string;
   updatedAt: string;
   comments: ApiComment[];
@@ -131,6 +132,7 @@ export function serializeTask(task: TaskWithRelations): ApiTask {
     priority: task.priority ? PRIORITY_TO_API[task.priority] : null,
     departments: task.departments.map((d) => DEPARTMENT_TO_API[d]),
     dueDate: task.dueDate ? task.dueDate.toISOString() : null,
+    order: task.order,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
     comments: (task.comments ?? []).map(serializeComment),

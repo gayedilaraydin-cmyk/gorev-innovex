@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ boa
   const { boardId } = await params;
   const tasks = await prisma.task.findMany({
     where: { boardId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
     include: { comments: { orderBy: { createdAt: 'asc' } } },
   });
   return NextResponse.json({ tasks: tasks.map(serializeTask) });
@@ -66,8 +66,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ boa
   const requestedSource = isApiTaskSource(body?.source) ? body.source : undefined;
   const source = SOURCE_FROM_API[requestedSource ?? (viaApiKey && !viaOwnerSession ? 'ai' : 'manual')];
 
+  // Yeni görev, oluşturulduğu statü sütununun en sonuna eklenir.
+  const taskCount = await prisma.task.count({ where: { boardId, status: 'TODO' } });
+
   const task = await prisma.task.create({
-    data: { boardId, title, description, dueDate, source, priority, departments },
+    data: { boardId, title, description, dueDate, source, priority, departments, order: taskCount },
     include: { comments: true },
   });
 
