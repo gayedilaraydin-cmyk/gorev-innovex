@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { DashboardStats } from '@/components/DashboardStats';
+import { PendingTasksPanel, type PendingTask } from '@/components/PendingTasksPanel';
 import type { DailyCompletionPoint, TaskStatsSummary } from '@/lib/stats';
 
 export interface BoardSummary {
@@ -29,9 +30,10 @@ interface OwnerDashboardProps {
   initialBoards: BoardSummary[];
   stats: TaskStatsSummary;
   series: DailyCompletionPoint[];
+  pendingTasks: PendingTask[];
 }
 
-export function OwnerDashboard({ initialBoards, stats, series }: OwnerDashboardProps) {
+export function OwnerDashboard({ initialBoards, stats, series, pendingTasks }: OwnerDashboardProps) {
   const router = useRouter();
   const [boards, setBoards] = useState(initialBoards);
   const [name, setName] = useState('');
@@ -91,6 +93,10 @@ export function OwnerDashboard({ initialBoards, stats, series }: OwnerDashboardP
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <DashboardStats stats={stats} series={series} />
+
+        <div className="mb-8">
+          <PendingTasksPanel tasks={pendingTasks} />
+        </div>
 
         {error && (
           <p className="mb-4 rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">{error}</p>

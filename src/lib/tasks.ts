@@ -74,7 +74,7 @@ export const SOURCE_FROM_API: Record<ApiTaskSource, Task['source']> = {
   ai: 'AI',
 };
 
-const PRIORITY_TO_API: Record<NonNullable<Task['priority']>, ApiTaskPriority> = {
+export const PRIORITY_TO_API: Record<NonNullable<Task['priority']>, ApiTaskPriority> = {
   URGENT: 'urgent',
   NOT_URGENT: 'not_urgent',
   URGENT_HARD: 'urgent_hard',

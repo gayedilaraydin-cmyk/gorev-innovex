@@ -18,6 +18,7 @@ function isWithinLastDays(iso: string, days: number): boolean {
 
 export interface TaskStatsSummary {
   total: number;
+  todo: number;
   done: number;
   inProgress: number;
   completionRate: number;
@@ -30,11 +31,13 @@ export function summarizeTasks(tasks: ApiTask[]): TaskStatsSummary {
   const total = tasks.length;
   const doneTasks = tasks.filter((t) => t.status === 'done');
   const done = doneTasks.length;
+  const todo = tasks.filter((t) => t.status === 'todo').length;
   const inProgress = tasks.filter((t) => t.status === 'in_progress').length;
   const todayKey = dateKey(new Date().toISOString());
 
   return {
     total,
+    todo,
     done,
     inProgress,
     completionRate: total > 0 ? Math.round((done / total) * 100) : 0,

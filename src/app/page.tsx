@@ -2,21 +2,36 @@ import { redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { OwnerDashboard } from '@/components/OwnerDashboard';
-import { serializeTask } from '@/lib/tasks';
+import type { PendingTask } from '@/components/PendingTasksPanel';
+import { PRIORITY_TO_API, serializeTask } from '@/lib/tasks';
 import { dailyCompletionSeries, summarizeTasks } from '@/lib/stats';
 
 export default async function HomePage() {
   if (!(await isAuthenticated())) redirect('/login');
 
-  const [boards, allTasks] = await Promise.all([
+  const [boards, allTasks, todoTasks] = await Promise.all([
     prisma.board.findMany({
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { tasks: true } } },
     }),
     prisma.task.findMany(),
+    prisma.task.findMany({
+      where: { status: 'TODO' },
+      orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+      include: { board: { select: { id: true, name: true } } },
+    }),
   ]);
 
   const serializedTasks = allTasks.map(serializeTask);
+
+  const pendingTasks: PendingTask[] = todoTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    boardId: task.board.id,
+    boardName: task.board.name,
+    dueDate: task.dueDate ? task.dueDate.toISOString() : null,
+    priority: task.priority ? PRIORITY_TO_API[task.priority] : null,
+  }));
 
   return (
     <OwnerDashboard
@@ -29,6 +44,7 @@ export default async function HomePage() {
       }))}
       stats={summarizeTasks(serializedTasks)}
       series={dailyCompletionSeries(serializedTasks)}
+      pendingTasks={pendingTasks}
     />
   );
 }

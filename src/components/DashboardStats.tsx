@@ -16,6 +16,7 @@ export function DashboardStats({
       <StatTiles
         items={[
           { label: 'Toplam Görev', value: String(stats.total), icon: ListTodo, tone: 'neutral' },
+          { label: 'Yapılacak', value: String(stats.todo), icon: ListTodo, tone: 'accent' },
           { label: 'Devam Eden', value: String(stats.inProgress), icon: Clock, tone: 'accent' },
           { label: 'Tamamlanan', value: String(stats.done), icon: CheckCircle2, tone: 'success' },
           { label: 'Tamamlanma Oranı', value: `%${stats.completionRate}`, icon: TrendingUp, tone: 'accent' },
