@@ -121,7 +121,7 @@ export function BoardManager({ boardId, boardName, slug, initialTasks }: BoardMa
 
   return (
     <div className="min-h-screen bg-bg">
-      <AppHeader backHref="/" backLabel="Panolar" right={<ViewerPresenceBadge boardId={boardId} />} />
+      <AppHeader backHref="/markalar" backLabel="Markalar" right={<ViewerPresenceBadge boardId={boardId} />} />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3">

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { isAuthenticated } from '@/lib/auth';
+import { getSessionMemberId, isAuthenticated } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { serializeComment } from '@/lib/tasks';
 
 // Yalnızca sahip yorum ekleyebilir — müşteri gizli linkten yorumları
 // görebilir (bkz. serializeTask'in comments alanı) ama ekleyemez, "panolara
@@ -25,12 +26,11 @@ export async function POST(
     return NextResponse.json({ error: 'Geçerli bir yorum metni gerekli.' }, { status: 400 });
   }
 
+  const authorId = await getSessionMemberId();
   const comment = await prisma.comment.create({
-    data: { taskId, body: commentBody },
+    data: { taskId, body: commentBody, authorId },
+    include: { author: true },
   });
 
-  return NextResponse.json(
-    { comment: { id: comment.id, body: comment.body, createdAt: comment.createdAt.toISOString() } },
-    { status: 201 },
-  );
+  return NextResponse.json({ comment: serializeComment(comment) }, { status: 201 });
 }

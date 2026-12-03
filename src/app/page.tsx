@@ -1,50 +1,24 @@
 import { redirect } from 'next/navigation';
-import { isAuthenticated } from '@/lib/auth';
+import { getSessionMemberId, isAuthenticated } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { OwnerDashboard } from '@/components/OwnerDashboard';
-import type { PendingTask } from '@/components/PendingTasksPanel';
-import { PRIORITY_TO_API, serializeTask } from '@/lib/tasks';
-import { dailyCompletionSeries, summarizeTasks } from '@/lib/stats';
+import { serializeMember } from '@/lib/tasks';
+import { loadWorkspaceTasks } from '@/lib/workspace';
+import { Workspace } from '@/components/workspace/Workspace';
+
+export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   if (!(await isAuthenticated())) redirect('/login');
+  const memberId = await getSessionMemberId();
+  const me = memberId ? await prisma.member.findUnique({ where: { id: memberId } }) : null;
+  // Kişi seçmeden önce açılmış eski oturumlar: kişi seçimine gönder.
+  if (!me) redirect('/login');
 
-  const [boards, allTasks, todoTasks] = await Promise.all([
-    prisma.board.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { tasks: true } } },
-    }),
-    prisma.task.findMany(),
-    prisma.task.findMany({
-      where: { status: 'TODO' },
-      orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
-      include: { board: { select: { id: true, name: true } } },
-    }),
+  const [members, boards, tasks] = await Promise.all([
+    prisma.member.findMany({ orderBy: [{ isBot: 'asc' }, { name: 'asc' }] }),
+    prisma.board.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    loadWorkspaceTasks(),
   ]);
 
-  const serializedTasks = allTasks.map(serializeTask);
-
-  const pendingTasks: PendingTask[] = todoTasks.map((task) => ({
-    id: task.id,
-    title: task.title,
-    boardId: task.board.id,
-    boardName: task.board.name,
-    dueDate: task.dueDate ? task.dueDate.toISOString() : null,
-    priority: task.priority ? PRIORITY_TO_API[task.priority] : null,
-  }));
-
-  return (
-    <OwnerDashboard
-      initialBoards={boards.map((board) => ({
-        id: board.id,
-        name: board.name,
-        slug: board.slug,
-        createdAt: board.createdAt.toISOString(),
-        taskCount: board._count.tasks,
-      }))}
-      stats={summarizeTasks(serializedTasks)}
-      series={dailyCompletionSeries(serializedTasks)}
-      pendingTasks={pendingTasks}
-    />
-  );
+  return <Workspace me={serializeMember(me)} members={members.map(serializeMember)} boards={boards} initialTasks={tasks} />;
 }

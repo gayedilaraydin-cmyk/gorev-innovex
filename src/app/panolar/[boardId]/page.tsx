@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { isAuthenticated } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { serializeTask } from '@/lib/tasks';
+import { serializeTask, TASK_INCLUDE } from '@/lib/tasks';
 import { BoardManager } from '@/components/BoardManager';
 
 export default async function BoardPage({ params }: { params: Promise<{ boardId: string }> }) {
@@ -13,7 +13,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
     include: {
       tasks: {
         orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
-        include: { comments: { orderBy: { createdAt: 'asc' } } },
+        include: TASK_INCLUDE,
       },
     },
   });

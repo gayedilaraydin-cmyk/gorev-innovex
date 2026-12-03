@@ -1,4 +1,4 @@
-import type { Comment, Task } from '@prisma/client';
+import type { Comment, Member, Task } from '@prisma/client';
 
 export type ApiTaskStatus =
   | 'todo'
@@ -23,10 +23,21 @@ export type ApiTaskPriority =
 // Görevin ilgili olduğu departman(lar) — çoklu seçilebilir.
 export type ApiTaskDepartment = 'advertising' | 'business_dev' | 'design' | 'content' | 'finance';
 
+export type ApiTaskKind = 'task' | 'meeting';
+
+export interface ApiMember {
+  id: string;
+  name: string;
+  color: string;
+  isBot: boolean;
+}
+
 export interface ApiComment {
   id: string;
   body: string;
   createdAt: string;
+  authorId: string | null;
+  authorName: string | null;
 }
 
 export interface ApiTask {
@@ -42,6 +53,20 @@ export interface ApiTask {
   createdAt: string;
   updatedAt: string;
   comments: ApiComment[];
+  kind: ApiTaskKind;
+  plannedAt: string | null;
+  plannedAllDay: boolean;
+  color: string | null;
+  flagged: boolean;
+  boardId: string | null;
+  boardName: string | null;
+  assigneeId: string | null;
+  reviewerId: string | null;
+  createdById: string | null;
+}
+
+export function serializeMember(member: Member): ApiMember {
+  return { id: member.id, name: member.name, color: member.color, isBot: member.isBot };
 }
 
 const STATUS_TO_API: Record<Task['status'], ApiTaskStatus> = {
@@ -108,11 +133,15 @@ export const DEPARTMENT_FROM_API: Record<ApiTaskDepartment, Task['departments'][
   finance: 'FINANCE',
 };
 
-function serializeComment(comment: Comment): ApiComment {
+type CommentWithAuthor = Comment & { author?: Member | null };
+
+export function serializeComment(comment: CommentWithAuthor): ApiComment {
   return {
     id: comment.id,
     body: comment.body,
     createdAt: comment.createdAt.toISOString(),
+    authorId: comment.authorId,
+    authorName: comment.author?.name ?? null,
   };
 }
 
@@ -120,7 +149,7 @@ function serializeComment(comment: Comment): ApiComment {
 // dolu gelir (bkz. her route'ta ilgili prisma çağrısı); eklenmediği
 // yerlerde (ör. panolar-genel istatistik sorgusu) boş dizi varsayılır —
 // o kullanımlar zaten yorumlara ihtiyaç duymuyor.
-type TaskWithRelations = Task & { comments?: Comment[] };
+type TaskWithRelations = Task & { comments?: CommentWithAuthor[]; board?: { name: string } | null };
 
 export function serializeTask(task: TaskWithRelations): ApiTask {
   return {
@@ -136,8 +165,24 @@ export function serializeTask(task: TaskWithRelations): ApiTask {
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
     comments: (task.comments ?? []).map(serializeComment),
+    kind: task.kind === 'MEETING' ? 'meeting' : 'task',
+    plannedAt: task.plannedAt ? task.plannedAt.toISOString() : null,
+    plannedAllDay: task.plannedAllDay,
+    color: task.color,
+    flagged: task.flagged,
+    boardId: task.boardId,
+    boardName: task.board?.name ?? null,
+    assigneeId: task.assigneeId,
+    reviewerId: task.reviewerId,
+    createdById: task.createdById,
   };
 }
+
+// Görev sorgularında yorum yazarı ve marka adıyla birlikte çekmek için.
+export const TASK_INCLUDE = {
+  comments: { orderBy: { createdAt: 'asc' as const }, include: { author: true } },
+  board: { select: { name: true } },
+};
 
 const API_TASK_STATUSES: ApiTaskStatus[] = [
   'todo',

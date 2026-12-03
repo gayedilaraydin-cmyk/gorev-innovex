@@ -83,6 +83,8 @@ export function OwnerDashboard({ initialBoards, stats, series, pendingTasks }: O
   return (
     <div className="min-h-screen bg-bg">
       <AppHeader
+        backHref="/"
+        backLabel="Ekranım"
         right={
           <Button variant="ghost" size="sm" onClick={handleLogout}>
             <LogOut className="h-3.5 w-3.5" />
@@ -103,7 +105,7 @@ export function OwnerDashboard({ initialBoards, stats, series, pendingTasks }: O
         )}
 
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold text-ink-900">Panolar</h2>
+          <h2 className="font-display text-lg font-semibold text-ink-900">Markalar</h2>
         </div>
 
         <Card className="mb-6">

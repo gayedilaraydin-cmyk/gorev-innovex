@@ -25,23 +25,55 @@ function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function createSessionToken(): string {
+// Token biçimi: `issuedAt.memberId.signature`. Eski (kişi seçilmeden önceki)
+// `issuedAt.signature` token'ları hâlâ geçerli sayılır ama kişisiz olduğu
+// için ana ekran kullanıcıyı tekrar giriş/kişi seçimine yönlendirir.
+export function createSessionToken(memberId: string): string {
   const issuedAt = Date.now().toString();
-  return `${issuedAt}.${sign(issuedAt)}`;
+  const payload = `${issuedAt}.${memberId}`;
+  return `${payload}.${sign(payload)}`;
+}
+
+interface SessionInfo {
+  memberId: string | null;
+}
+
+export function parseSessionToken(token: string | undefined | null): SessionInfo | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  let issuedAt: string;
+  let memberId: string | null = null;
+  let payload: string;
+  let signature: string;
+  if (parts.length === 2) {
+    [issuedAt, signature] = parts;
+    payload = issuedAt;
+  } else if (parts.length === 3) {
+    [issuedAt, memberId, signature] = parts;
+    payload = `${issuedAt}.${memberId}`;
+  } else {
+    return null;
+  }
+  if (!issuedAt || !signature) return null;
+  if (!timingSafeStringEqual(sign(payload), signature)) return null;
+  const age = Date.now() - Number(issuedAt);
+  if (!(age >= 0 && age <= MAX_AGE_MS)) return null;
+  return { memberId: memberId || null };
 }
 
 export function isValidSessionToken(token: string | undefined | null): boolean {
-  if (!token) return false;
-  const [issuedAt, signature] = token.split('.');
-  if (!issuedAt || !signature) return false;
-  if (!timingSafeStringEqual(sign(issuedAt), signature)) return false;
-  const age = Date.now() - Number(issuedAt);
-  return age >= 0 && age <= MAX_AGE_MS;
+  return parseSessionToken(token) !== null;
 }
 
 export async function isAuthenticated(): Promise<boolean> {
   const store = await cookies();
   return isValidSessionToken(store.get(COOKIE_NAME)?.value);
+}
+
+// Giriş yapan kişinin id'si (yoksa null — eski token ya da giriş yok).
+export async function getSessionMemberId(): Promise<string | null> {
+  const store = await cookies();
+  return parseSessionToken(store.get(COOKIE_NAME)?.value)?.memberId ?? null;
 }
 
 export function checkOwnerPassword(password: string): boolean {

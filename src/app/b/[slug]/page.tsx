@@ -1,6 +1,6 @@
 import { Eye } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import { serializeTask } from '@/lib/tasks';
+import { serializeTask, TASK_INCLUDE } from '@/lib/tasks';
 import { summarizeTasks } from '@/lib/stats';
 import { Badge } from '@/components/ui/Badge';
 import { BoardStatsSummary } from '@/components/BoardStatsSummary';
@@ -15,7 +15,7 @@ export default async function PublicBoardPage({ params }: { params: Promise<{ sl
     include: {
       tasks: {
         orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
-        include: { comments: { orderBy: { createdAt: 'asc' } } },
+        include: TASK_INCLUDE,
       },
     },
   });

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { serializeTask } from '@/lib/tasks';
+import { serializeTask, TASK_INCLUDE } from '@/lib/tasks';
 
 // Kimlik doğrulaması gerektirmez — linki elinde bulunduran herkesin
 // panoyu salt-okunur görüntüleyebildiği gizli paylaşım linki.
@@ -11,7 +11,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     include: {
       tasks: {
         orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
-        include: { comments: { orderBy: { createdAt: 'asc' } } },
+        include: TASK_INCLUDE,
       },
     },
   });

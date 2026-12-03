@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAuthenticated, isValidApiKey } from '@/lib/auth';
+import { getSessionMemberId, isAuthenticated, isValidApiKey } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import {
   DEPARTMENT_FROM_API,
@@ -9,6 +9,7 @@ import {
   PRIORITY_FROM_API,
   serializeTask,
   SOURCE_FROM_API,
+  TASK_INCLUDE,
 } from '@/lib/tasks';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ boardId: string }> }) {
@@ -20,7 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ boa
   const tasks = await prisma.task.findMany({
     where: { boardId },
     orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
-    include: { comments: { orderBy: { createdAt: 'asc' } } },
+    include: TASK_INCLUDE,
   });
   return NextResponse.json({ tasks: tasks.map(serializeTask) });
 }
@@ -70,8 +71,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ boa
   const taskCount = await prisma.task.count({ where: { boardId, status: 'TODO' } });
 
   const task = await prisma.task.create({
-    data: { boardId, title, description, dueDate, source, priority, departments, order: taskCount },
-    include: { comments: true },
+    data: {
+      boardId,
+      title,
+      description,
+      dueDate,
+      source,
+      priority,
+      departments,
+      order: taskCount,
+      createdById: viaOwnerSession ? await getSessionMemberId() : null,
+    },
+    include: TASK_INCLUDE,
   });
 
   return NextResponse.json({ task: serializeTask(task) }, { status: 201 });

@@ -9,6 +9,7 @@ import {
   PRIORITY_FROM_API,
   serializeTask,
   STATUS_FROM_API,
+  TASK_INCLUDE,
 } from '@/lib/tasks';
 
 interface RouteParams {
@@ -63,7 +64,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
         ? { departments: body.departments.map((d) => DEPARTMENT_FROM_API[d]) }
         : {}),
     },
-    include: { comments: { orderBy: { createdAt: 'asc' } } },
+    include: TASK_INCLUDE,
   });
 
   return NextResponse.json({ task: serializeTask(task) });

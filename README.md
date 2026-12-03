@@ -5,7 +5,28 @@ görev takip panosu. Tek bir sahibi (Innovex) vardır; her müşteri için ayrı
 tahmin edilemeyecek kadar rastgele bir link üretilir ve o linki elinde
 bulunduran herkes ilgili panoyu **salt okunur** görebilir.
 
-## Nasıl çalışır
+## Kişi bazlı ana ekran
+
+- **`/login`** — kişi seçilir (Gaye, Hakan, Canan…) + ortak ekip parolası
+  (`OWNER_PASSWORD`). Kişiler `members` tablosundadır; Claude da bir kişi
+  olarak kayıtlıdır (`isBot`, giriş yapamaz).
+- **`/`** — giriş yapanın tek ekranı: bugün / yaklaşan / kontrol bekleyen /
+  Claude'un işleri sekmeleri, haftalık takvim (görevler + saatli toplantılar),
+  hızlı ekleme ve görev detayı (atama, kontrol eden, marka, plan günü/saati,
+  son tarih, aciliyet, renk, işaret, yorumlar). Üstten başka bir kişinin ya
+  da "Herkes"in ekranına geçilebilir.
+- **`/markalar`** — eski marka panoları ve istatistikler (değişmedi).
+
+### Claude için API (`Authorization: Bearer <API_KEY>`)
+
+- `GET /api/tasks` — ana ekrandaki tüm görevler.
+- `GET /api/members` — kişiler.
+- `POST /api/tasks` — görev/toplantı ekler. Kişi ve marka isimle verilebilir:
+  `{"title":"...","assignee":"Hakan","reviewer":"Gaye","board":"Aph","plannedFor":"2026-12-05","dueDate":"2026-12-10","priority":"urgent"}`;
+  toplantı için `"kind":"meeting","plannedAt":"2026-12-05T14:00:00+03:00"`.
+- `PATCH /api/tasks/:id`, `DELETE /api/tasks/:id`, `POST /api/tasks/:id/comments` (`{"body":"..."}`).
+
+## Nasıl çalışır (marka panoları)
 
 - **`/login`** — tek parola ile giriş (kullanıcı adı/e-posta yok). Parola
   `OWNER_PASSWORD` ortam değişkeninde tutulur.

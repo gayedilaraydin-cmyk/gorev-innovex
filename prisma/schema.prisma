@@ -44,6 +44,30 @@ enum TaskDepartment {
   FINANCE // Finans
 }
 
+// Kayıt tipi: normal görev ya da takvimde saatli görünen toplantı.
+enum TaskKind {
+  TASK
+  MEETING
+}
+
+// Ekip üyeleri (Hakan, Gaye, Canan…) + Claude. Giriş ekranında isim seçilir;
+// her kişi kendi ekranında kendisine atanan / kontrol etmesi gereken işleri
+// görür. `isBot` olanlar (Claude) giriş yapamaz, yalnızca görev sahibi olur.
+model Member {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  color     String   @default("#6b7280")
+  isBot     Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  assignedTasks Task[]    @relation("TaskAssignee")
+  reviewTasks   Task[]    @relation("TaskReviewer")
+  createdTasks  Task[]    @relation("TaskCreator")
+  comments      Comment[]
+
+  @@map("members")
+}
+
 // Bir müşteriye ait görev panosu. `slug`, gizli paylaşım linkini
 // oluşturan, tahmin edilemeyecek kadar rastgele bir soneki olan
 // benzersiz kimliktir (bkz. src/lib/slug.ts) — panonun kendisi hiçbir
@@ -74,18 +98,37 @@ model Task {
   priority    TaskPriority?
   departments TaskDepartment[]
   dueDate     DateTime?
+  kind        TaskKind         @default(TASK)
+  // Görevin planlandığı gün (takvimde görüneceği yer). Toplantılarda saat
+  // de taşır; `plannedAllDay` false ise saat anlamlıdır.
+  plannedAt     DateTime?
+  plannedAllDay Boolean  @default(true)
+  // Kullanıcının seçtiği vurgu rengi (hex) ve "işaretli" (yıldız) bayrağı.
+  color       String?
+  flagged     Boolean          @default(false)
   // Aynı statü sütunu içindeki manuel sıralama — sahip kartları
   // sürükleyerek istediği sıraya koyabilir (bkz. reorder route'u).
   order       Int              @default(0)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  boardId String
-  board   Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  // Marka panosu opsiyonel: kişisel görevlerin markası olmayabilir.
+  boardId String?
+  board   Board?  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  assigneeId  String?
+  assignee    Member? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reviewerId  String?
+  reviewer    Member? @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   Member? @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   comments Comment[]
 
   @@index([boardId, status, order])
+  @@index([assigneeId])
+  @@index([reviewerId])
+  @@index([plannedAt])
   @@map("tasks")
 }
 
@@ -100,6 +143,9 @@ model Comment {
 
   taskId String
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  authorId String?
+  author   Member? @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([taskId, createdAt])
   @@map("comments")
